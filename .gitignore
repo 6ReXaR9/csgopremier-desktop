@@ -1,0 +1,8 @@
+node_modules/
+*.exe
+*.msi
+*.dll
+*.log
+openapi.json
+.DS_Store
+Thumbs.db
