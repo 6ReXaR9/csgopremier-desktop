@@ -2,11 +2,195 @@
   if (window.__CSGOPREMIER_PRO_DOCK__) return;
   window.__CSGOPREMIER_PRO_DOCK__ = true;
 
+  // Optional built-in Public API key for community distribution (can be overridden in the API tab)
+  const DEFAULT_PUBLIC_API_KEY = "";
+
   const isSite = location.hostname.includes("csgopremier.com");
-  const STORAGE_KEY = "csgopremier_enhancer_cfg_v2";
+  const STORAGE_KEY = "csgopremier_enhancer_cfg_v3";
+  const CACHE_KEY = "csgopremier_api_cache_v1";
   const API_BASE = "https://public-api.csgopremier.com/v1";
+  const CACHE_TTL_MS = 5 * 60 * 1000;
+
+  const I18N = {
+    en: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Command Center",
+      direct: "Direct",
+      tabs: { auto: "Tools", intel: "Intel", proxy: "Proxy", api: "API" },
+      autoAccept: ["Auto-Accept Match", "Automatically click Accept when a match pops"],
+      autoParty: ["Auto-Accept Party", "Automatically accept incoming party invites"],
+      autoIp: ["Auto-Copy IP + Join", "Copy server connect command & show Join button"],
+      roomStats: ["Match Room Stats", "Show K/D, ADR, HS%, Streak & Best Map per player"],
+      mapVeto: ["Team ELO & Map Veto", "Team average rating, win probability & map comparison"],
+      myHud: ["Personal ELO HUD", "Compact floating ELO, WinRate & Form widget"],
+      focus: ["Focus Mode", "Hide snow effects & distracting promo banners"],
+      intelHint: "Search any player by username, ID, or SteamID64:",
+      searchPlaceholder: "Username, ID, or SteamID64",
+      searchBtn: "Search",
+      proxyHint: "Configure dedicated SOCKS5 / HTTP proxy for this app:",
+      directBtn: "Direct (No Proxy)",
+      saveRestartBtn: "Save & Restart",
+      apiHint: "Public API Key (leave empty to use built-in key if bundled):",
+      apiPlaceholder: "Paste Public API Key",
+      myIdPlaceholder: "Your Username / ID / SteamID64",
+      saveApiBtn: "Save Settings",
+      needKey: "Enter a Public API Key in the API tab first.",
+      notFound: "Player not found or API Key invalid.",
+    },
+    fa: {
+      dir: "rtl",
+      dockTitle: "مرکز کنترل CSGOPREMIER",
+      direct: "مستقیم",
+      tabs: { auto: "ابزارها", intel: "آمار", proxy: "پروکسی", api: "API" },
+      autoAccept: ["اکسپت خودکار مچ", "کلیک خودکار روی Accept به‌محض پیدا شدن مچ"],
+      autoParty: ["قبول خودکار پارتی", "پذیرش خودکار دعوت‌های پارتی"],
+      autoIp: ["کپی IP + دکمه ورود", "کپی خودکار دستور connect و نمایش دکمه Join"],
+      roomStats: ["آمار بازیکنان در مچ", "نمایش K/D، ADR، HS%، استریک و بهترین مپ کنار اسم‌ها"],
+      mapVeto: ["تحلیل تیم و Map Veto", "میانگین ریتینگ دو تیم، شانس برد و مقایسه مپ‌ها"],
+      myHud: ["ویجت ELO شخصی", "نمایش شناور ریتینگ، WinRate و فرم شخصی شما"],
+      focus: ["حالت تمرکز (Focus)", "حذف افکت برف و بنرهای مزاحم صفحه"],
+      intelHint: "جستجوی آمار، مپ‌های برتر و ۵ بازی اخیر بازیکن:",
+      searchPlaceholder: "نام کاربری، ID یا SteamID64",
+      searchBtn: "جستجو",
+      proxyHint: "تنظیم پروکسی SOCKS5 / HTTP اختصاصی برای برنامه:",
+      directBtn: "مستقیم (بدون پروکسی)",
+      saveRestartBtn: "ذخیره و ری‌استارت",
+      apiHint: "کلید Public API (در صورت قرارگیری پیش‌فرض نیاز به تغییر ندارد):",
+      apiPlaceholder: "کلید API را وارد کنید",
+      myIdPlaceholder: "نام کاربری یا SteamID64 شما",
+      saveApiBtn: "ذخیره تنظیمات",
+      needKey: "ابتدا در تب API کلید را وارد کنید.",
+      notFound: "بازیکن پیدا نشد یا کلید API نامعتبر است.",
+    },
+    ru: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Центр",
+      direct: "Прямой",
+      tabs: { auto: "Опции", intel: "Стата", proxy: "Прокси", api: "API" },
+      autoAccept: ["Авто-принятие матча", "Автоматически нажимать Accept при поиске"],
+      autoParty: ["Авто-принятие пати", "Автоматически принимать приглашения в пати"],
+      autoIp: ["Авто-копирование IP", "Копировать connect IP и показать кнопку входа"],
+      roomStats: ["Стата в матче", "K/D, ADR, HS%, стрик и лучшая карта игроков"],
+      mapVeto: ["ELO команд и Veto", "Средний рейтинг команд, шанс победы и карты"],
+      myHud: ["Личный ELO HUD", "Компактный виджет вашего рейтинга и формы"],
+      focus: ["Режим фокуса", "Скрыть снег и рекламные баннеры"],
+      intelHint: "Поиск игрока по нику, ID или SteamID64:",
+      searchPlaceholder: "Ник, ID или SteamID64",
+      searchBtn: "Поиск",
+      proxyHint: "Настройка SOCKS5 / HTTP прокси для приложения:",
+      directBtn: "Без прокси",
+      saveRestartBtn: "Сохранить и рестарт",
+      apiHint: "Публичный API ключ:",
+      apiPlaceholder: "Вставьте API ключ",
+      myIdPlaceholder: "Ваш ник / ID / SteamID64",
+      saveApiBtn: "Сохранить",
+      needKey: "Сначала укажите API ключ во вкладке API.",
+      notFound: "Игрок не найден или неверный ключ.",
+    },
+    tr: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Kontrol",
+      direct: "Direkt",
+      tabs: { auto: "Araçlar", intel: "İstat.", proxy: "Proxy", api: "API" },
+      autoAccept: ["Otomatik Maç Kabul", "Maç bulunduğunda otomatik Accept tıklar"],
+      autoParty: ["Otomatik Parti Kabul", "Gelen parti davetlerini otomatik kabul eder"],
+      autoIp: ["IP Kopyala + Katıl", "Sunucu IP kopyalar ve Join butonu gösterir"],
+      roomStats: ["Maç Odası İstatistikleri", "Oyuncuların K/D, ADR, HS% ve en iyi haritası"],
+      mapVeto: ["Takım ELO & Map Veto", "Takım ortalaması, kazanma ihtimali ve harita analizi"],
+      myHud: ["Kişisel ELO HUD", "Kendi ELO, WinRate ve form göstergeniz"],
+      focus: ["Odak Modu", "Kar efekti ve dikkat dağıtıcı bannerları gizle"],
+      intelHint: "Kullanıcı adı, ID veya SteamID64 ile oyuncu ara:",
+      searchPlaceholder: "Kullanıcı adı, ID veya SteamID64",
+      searchBtn: "Ara",
+      proxyHint: "Uygulama için SOCKS5 / HTTP proxy ayarı:",
+      directBtn: "Direkt (Proxy Yok)",
+      saveRestartBtn: "Kaydet ve Yeniden Başlat",
+      apiHint: "Public API Anahtarı:",
+      apiPlaceholder: "API Anahtarını yapıştırın",
+      myIdPlaceholder: "Kullanıcı adınız / SteamID64",
+      saveApiBtn: "Ayarları Kaydet",
+      needKey: "Önce API sekmesinden API anahtarı girin.",
+      notFound: "Oyuncu bulunamadı veya API anahtarı geçersiz.",
+    },
+    es: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Command",
+      direct: "Directo",
+      tabs: { auto: "Tools", intel: "Stats", proxy: "Proxy", api: "API" },
+      autoAccept: ["Auto-Aceptar Partida", "Aceptar automáticamente al encontrar partida"],
+      autoParty: ["Auto-Aceptar Grupo", "Aceptar invitaciones de grupo automáticamente"],
+      autoIp: ["Auto-Copiar IP + Join", "Copiar IP del servidor y mostrar botón Join"],
+      roomStats: ["Stats en Sala", "K/D, ADR, HS%, racha y mejor mapa por jugador"],
+      mapVeto: ["ELO Equipo y Veto", "Promedio de rating, probabilidad y mapas"],
+      myHud: ["Mini-HUD Personal", "Muestra tu ELO, WinRate y racha actual"],
+      focus: ["Modo Enfoque", "Ocultar efectos de nieve y banners"],
+      intelHint: "Buscar jugador por nombre, ID o SteamID64:",
+      searchPlaceholder: "Nombre, ID o SteamID64",
+      searchBtn: "Buscar",
+      proxyHint: "Configurar proxy SOCKS5 / HTTP:",
+      directBtn: "Directo",
+      saveRestartBtn: "Guardar y Reiniciar",
+      apiHint: "Clave API Pública:",
+      apiPlaceholder: "Pega tu API Key",
+      myIdPlaceholder: "Tu usuario / SteamID64",
+      saveApiBtn: "Guardar",
+      needKey: "Ingresa una API Key en la pestaña API.",
+      notFound: "Jugador no encontrado o API Key inválida.",
+    },
+    pt: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Command",
+      direct: "Direto",
+      tabs: { auto: "Tools", intel: "Stats", proxy: "Proxy", api: "API" },
+      autoAccept: ["Auto-Aceitar Partida", "Aceitar automaticamente quando encontrar partida"],
+      autoParty: ["Auto-Aceitar Grupo", "Aceitar convites de grupo automaticamente"],
+      autoIp: ["Auto-Copiar IP + Join", "Copiar IP do servidor e exibir botão Join"],
+      roomStats: ["Stats na Sala", "K/D, ADR, HS%, sequência e melhor mapa"],
+      mapVeto: ["ELO do Time e Veto", "Média de rating, chance de vitória e mapas"],
+      myHud: ["Mini-HUD Pessoal", "Exibe seu ELO, WinRate e forma atual"],
+      focus: ["Modo Foco", "Ocultar efeitos de neve e banners"],
+      intelHint: "Buscar jogador por nome, ID ou SteamID64:",
+      searchPlaceholder: "Nome, ID ou SteamID64",
+      searchBtn: "Buscar",
+      proxyHint: "Configurar proxy SOCKS5 / HTTP:",
+      directBtn: "Direto",
+      saveRestartBtn: "Salvar e Reiniciar",
+      apiHint: "Chave de API Pública:",
+      apiPlaceholder: "Cole sua API Key",
+      myIdPlaceholder: "Seu usuário / SteamID64",
+      saveApiBtn: "Salvar",
+      needKey: "Insira uma API Key na aba API.",
+      notFound: "Jogador não encontrado ou API Key inválida.",
+    },
+    de: {
+      dir: "ltr",
+      dockTitle: "CSGOPREMIER Command",
+      direct: "Direkt",
+      tabs: { auto: "Tools", intel: "Stats", proxy: "Proxy", api: "API" },
+      autoAccept: ["Match Auto-Accept", "Automatisch annehmen bei Match-Fund"],
+      autoParty: ["Party Auto-Accept", "Party-Einladungen automatisch annehmen"],
+      autoIp: ["IP Auto-Copy + Join", "Server-IP kopieren & Join-Button anzeigen"],
+      roomStats: ["Match-Raum Stats", "K/D, ADR, HS%, Serie & beste Map je Spieler"],
+      mapVeto: ["Team ELO & Map Veto", "Team-Schnitt, Siegchance & Map-Vergleich"],
+      myHud: ["Persönliches ELO HUD", "Kompaktes Widget für dein ELO & Form"],
+      focus: ["Fokus-Modus", "Schnee-Effekte und Banner ausblenden"],
+      intelHint: "Spieler nach Name, ID oder SteamID64 suchen:",
+      searchPlaceholder: "Name, ID oder SteamID64",
+      searchBtn: "Suchen",
+      proxyHint: "SOCKS5 / HTTP Proxy konfigurieren:",
+      directBtn: "Direkt",
+      saveRestartBtn: "Speichern & Neustart",
+      apiHint: "Öffentlicher API-Key:",
+      apiPlaceholder: "API-Key einfügen",
+      myIdPlaceholder: "Dein Name / SteamID64",
+      saveApiBtn: "Speichern",
+      needKey: "Bitte zuerst API-Key im API-Tab eingeben.",
+      notFound: "Spieler nicht gefunden oder API-Key ungültig.",
+    },
+  };
 
   const defaultCfg = {
+    lang: "en",
     apiKey: "",
     myPlayerId: "",
     autoAccept: false,
@@ -36,6 +220,10 @@
     } catch (_) {}
   }
 
+  function getActiveApiKey() {
+    return (cfg.apiKey || DEFAULT_PUBLIC_API_KEY || "").trim();
+  }
+
   function invoke(cmd, args) {
     if (
       window.__PAKE_NATIVE__ &&
@@ -55,33 +243,75 @@
   }
 
   let cfg = loadCfg();
-  const playerCache = new Map();
-  const matchCache = new Map();
+  const memCache = new Map();
+  let persistentCache = {};
+  try {
+    persistentCache = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}") || {};
+  } catch (_) {}
+
+  function persistCacheSave() {
+    try {
+      const keys = Object.keys(persistentCache);
+      if (keys.length > 150) {
+        keys
+          .sort((a, b) => (persistentCache[a]?.ts || 0) - (persistentCache[b]?.ts || 0))
+          .slice(0, keys.length - 120)
+          .forEach((k) => delete persistentCache[k]);
+      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(persistentCache));
+    } catch (_) {}
+  }
 
   async function apiGet(path) {
-    if (!cfg.apiKey) throw new Error("API key not set");
-    const res = await fetch(API_BASE + path, {
-      headers: {
-        Authorization: "Bearer " + cfg.apiKey.trim(),
-        "X-API-Key": cfg.apiKey.trim(),
-      },
-    });
+    const key = getActiveApiKey();
+    if (!key) throw new Error("API key not set");
+
+    const cached = persistentCache["api:" + path];
+    const headers = {
+      Authorization: "Bearer " + key,
+      "X-API-Key": key,
+    };
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS && cached.data) {
+      return cached.data;
+    }
+    if (cached && cached.etag) {
+      headers["If-None-Match"] = cached.etag;
+    }
+
+    const res = await fetch(API_BASE + path, { headers });
+    if (res.status === 304 && cached && cached.data) {
+      cached.ts = Date.now();
+      persistCacheSave();
+      return cached.data;
+    }
     if (!res.ok) throw new Error(`API ${res.status}`);
-    return res.json();
+    const data = await res.json();
+    const etag = res.headers.get("ETag");
+    persistentCache["api:" + path] = { ts: Date.now(), etag, data };
+    persistCacheSave();
+    return data;
   }
 
   async function fetchPlayerFull(identifier) {
-    const key = String(identifier || "").trim().toLowerCase();
+    const raw = String(identifier || "").trim();
+    const key = raw.toLowerCase();
     if (!key) return null;
-    if (playerCache.has(key)) return playerCache.get(key);
+    if (memCache.has(key)) return memCache.get(key);
 
     const p = (async () => {
       try {
-        const isSteamId = /^7656119\d{10}$/.test(key);
-        const playerRes = isSteamId
-          ? await apiGet(`/players/steam/${key}`)
-          : await apiGet(`/players/${encodeURIComponent(key)}`);
-        const player = playerRes.data || playerRes;
+        let player = null;
+        if (/^7656119\d{10}$/.test(key)) {
+          const r = await apiGet(`/players/steam/${key}`);
+          player = r.data || r;
+        } else if (/^\d+$/.test(key) || /^[0-9a-f-]{36}$/i.test(key)) {
+          const r = await apiGet(`/players/${encodeURIComponent(key)}`);
+          player = r.data || r;
+        } else {
+          const r = await apiGet(`/players?username=${encodeURIComponent(raw)}`);
+          const arr = r.data || [];
+          player = arr[0] || null;
+        }
         if (!player || !player.id) return null;
 
         const [seasonsRes, matchesRes] = await Promise.all([
@@ -107,17 +337,33 @@
       }
     })();
 
-    playerCache.set(key, p);
+    memCache.set(key, p);
     return p;
   }
 
+  async function fetchPlayersBatch(ids) {
+    const clean = [...new Set(ids.filter(Boolean))].slice(0, 50);
+    if (!clean.length || !getActiveApiKey()) return new Map();
+    try {
+      const res = await apiGet(`/players?ids=${encodeURIComponent(clean.join(","))}`);
+      const map = new Map();
+      for (const p of res.data || []) {
+        if (p && p.id) map.set(String(p.id), p);
+      }
+      return map;
+    } catch (_) {
+      return new Map();
+    }
+  }
+
   async function fetchMatchDetail(matchId) {
-    if (!matchId || !cfg.apiKey) return null;
-    if (matchCache.has(matchId)) return matchCache.get(matchId);
+    if (!matchId || !getActiveApiKey()) return null;
+    const cacheKey = "match:" + matchId;
+    if (memCache.has(cacheKey)) return memCache.get(cacheKey);
     const p = apiGet(`/matches/${encodeURIComponent(matchId)}`)
       .then((r) => r.data || r)
       .catch(() => null);
-    matchCache.set(matchId, p);
+    memCache.set(cacheKey, p);
     return p;
   }
 
@@ -143,17 +389,19 @@
         letterSpacing: "0.02em",
         boxShadow: "0 10px 28px rgba(0,0,0,0.6)",
         backdropFilter: "blur(10px)",
-        transition: "opacity 0.2s",
+        transition: "opacity 0.22s, transform 0.22s",
         pointerEvents: "none",
       });
       document.body.appendChild(el);
     }
     el.textContent = msg;
     el.style.opacity = "1";
+    el.style.transform = "translateY(0)";
     clearTimeout(el._t);
     el._t = setTimeout(() => {
       el.style.opacity = "0";
-    }, 3200);
+      el.style.transform = "translateY(-6px)";
+    }, 3000);
   }
 
   function showJoinServerButton(ipPort) {
@@ -238,7 +486,7 @@
             if (/^\s*(accept|join)\s*$/i.test((b.innerText || "").trim())) {
               lastPartyAcceptAt = Date.now();
               b.click();
-              showToast("AUTO-ACCEPTED PARTY INVITE");
+              showToast("AUTO-ACCEPTED PARTY");
               break;
             }
           }
@@ -280,7 +528,7 @@
       else break;
     }
     const streakText =
-      count >= 2 ? (first === "win" ? `${count}W` : `${count}L`) : "";
+      count >= 2 ? (first === "win" ? `🔥${count}W` : `❄️${count}L`) : "";
     return { form, streakText };
   }
 
@@ -297,6 +545,7 @@
 
   const enrichedElements = new WeakSet();
   let lastMatchBannerId = "";
+  let lastProfileSlug = "";
   const RESERVED_PATHS = new Set([
     "", "rankings", "cash-ladder", "tournaments", "hubs", "season-pass",
     "how-to-play-csgo", "how-to-connect", "custom-maps", "matches",
@@ -306,66 +555,74 @@
     "inventory", "payout", "premium", "support", "offers", "case-battles", "market",
   ]);
 
-  async function enrichMatchRoom() {
-    if (!isSite || !cfg.apiKey || !location.pathname.startsWith("/matches/")) return;
-    const matchId = location.pathname.split("/")[2];
+  async function enrichMatchRoomAndProfiles() {
+    if (!isSite || !getActiveApiKey()) return;
 
-    if (cfg.showMapVeto && matchId && matchId !== lastMatchBannerId) {
-      lastMatchBannerId = matchId;
-      const matchData = await fetchMatchDetail(matchId);
-      if (matchData && Array.isArray(matchData.players)) {
-        const teamA = matchData.players.filter((p) => p.team === "A" && p.player);
-        const teamB = matchData.players.filter((p) => p.team === "B" && p.player);
+    const path = location.pathname;
+    const isMatch = path.startsWith("/matches/");
 
-        const [fullA, fullB] = await Promise.all([
-          Promise.all(teamA.map((p) => fetchPlayerFull(p.player.id))),
-          Promise.all(teamB.map((p) => fetchPlayerFull(p.player.id))),
-        ]);
+    // 1. Match Room Intel Banner (Batch + Team ELO + Win Prob Bar + Map Veto)
+    if (isMatch && cfg.showMapVeto) {
+      const matchId = path.split("/")[2];
+      if (matchId && matchId !== lastMatchBannerId) {
+        lastMatchBannerId = matchId;
+        const matchData = await fetchMatchDetail(matchId);
+        if (matchData && Array.isArray(matchData.players)) {
+          const allIds = matchData.players.map((p) => p.player?.id).filter(Boolean);
+          await fetchPlayersBatch(allIds);
 
-        const avgRating = (arr) => {
-          const vals = arr
-            .map((x) => x && (x.seasonDetail?.rating ?? x.player?.rating?.rating))
-            .filter((v) => typeof v === "number" && v > 0);
-          return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-        };
+          const teamA = matchData.players.filter((p) => p.team === "A" && p.player);
+          const teamB = matchData.players.filter((p) => p.team === "B" && p.player);
 
-        const rA = avgRating(fullA);
-        const rB = avgRating(fullB);
-        let winProbText = "";
-        if (rA && rB) {
-          const probA = Math.round((1 / (1 + Math.pow(10, (rB - rA) / 2500))) * 100);
-          winProbText = `TEAM A ${rA} (${probA}%)  //  TEAM B ${rB} (${100 - probA}%)`;
-        }
+          const [fullA, fullB] = await Promise.all([
+            Promise.all(teamA.map((p) => fetchPlayerFull(p.player.id))),
+            Promise.all(teamB.map((p) => fetchPlayerFull(p.player.id))),
+          ]);
 
-        const mapAgg = new Map();
-        const addTeamMaps = (arr, side) => {
-          for (const item of arr) {
-            const maps = item?.seasonDetail?.maps || [];
-            for (const m of maps) {
-              const name = m.map?.name || m.map?.slug;
-              if (!name) continue;
-              if (!mapAgg.has(name)) mapAgg.set(name, { aW: 0, aG: 0, bW: 0, bG: 0 });
-              const rec = mapAgg.get(name);
-              const games = (m.wins || 0) + (m.losses || 0);
-              if (side === "A") { rec.aW += m.wins || 0; rec.aG += games; }
-              else { rec.bW += m.wins || 0; rec.bG += games; }
+          const avgRating = (arr) => {
+            const vals = arr
+              .map((x) => x && (x.seasonDetail?.rating ?? x.player?.rating?.rating))
+              .filter((v) => typeof v === "number" && v > 0);
+            return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+          };
+
+          const rA = avgRating(fullA);
+          const rB = avgRating(fullB);
+          let probA = 50;
+          let winProbText = "MATCH INTEL";
+          if (rA && rB) {
+            probA = Math.round((1 / (1 + Math.pow(10, (rB - rA) / 2500))) * 100);
+            winProbText = `TEAM A ${rA} (${probA}%)  //  TEAM B ${rB} (${100 - probA}%)`;
+          }
+
+          const mapAgg = new Map();
+          const addTeamMaps = (arr, side) => {
+            for (const item of arr) {
+              const maps = item?.seasonDetail?.maps || [];
+              for (const m of maps) {
+                const name = m.map?.name || m.map?.slug;
+                if (!name) continue;
+                if (!mapAgg.has(name)) mapAgg.set(name, { aW: 0, aG: 0, bW: 0, bG: 0 });
+                const rec = mapAgg.get(name);
+                const games = (m.wins || 0) + (m.losses || 0);
+                if (side === "A") { rec.aW += m.wins || 0; rec.aG += games; }
+                else { rec.bW += m.wins || 0; rec.bG += games; }
+              }
+            }
+          };
+          addTeamMaps(fullA, "A");
+          addTeamMaps(fullB, "B");
+
+          const mapRows = [];
+          for (const [name, rec] of mapAgg.entries()) {
+            const pctA = rec.aG ? Math.round((rec.aW / rec.aG) * 100) : null;
+            const pctB = rec.bG ? Math.round((rec.bW / rec.bG) * 100) : null;
+            if (pctA !== null || pctB !== null) {
+              mapRows.push({ name, pctA, pctB, diff: (pctA ?? 50) - (pctB ?? 50) });
             }
           }
-        };
-        addTeamMaps(fullA, "A");
-        addTeamMaps(fullB, "B");
+          mapRows.sort((x, y) => y.diff - x.diff);
 
-        const mapRows = [];
-        for (const [name, rec] of mapAgg.entries()) {
-          const pctA = rec.aG ? Math.round((rec.aW / rec.aG) * 100) : null;
-          const pctB = rec.bG ? Math.round((rec.bW / rec.bG) * 100) : null;
-          if (pctA !== null || pctB !== null) {
-            mapRows.push({ name, pctA, pctB, diff: (pctA ?? 50) - (pctB ?? 50) });
-          }
-        }
-        mapRows.sort((x, y) => y.diff - x.diff);
-
-        if (winProbText || mapRows.length) {
           let banner = document.getElementById("csgp-match-intel-banner");
           if (!banner) {
             banner = document.createElement("div");
@@ -379,29 +636,34 @@
               background: "rgba(11, 12, 17, 0.94)",
               border: "1px solid rgba(0, 240, 255, 0.35)",
               borderRadius: "4px",
-              padding: "8px 14px",
+              padding: "9px 14px",
               color: "#f3f4f6",
               fontFamily: "Inter, system-ui, sans-serif",
               fontSize: "12px",
-              backdropFilter: "blur(10px)",
-              boxShadow: "0 10px 28px rgba(0,0,0,0.6)",
+              backdropFilter: "blur(12px)",
+              boxShadow: "0 10px 28px rgba(0,0,0,0.65)",
+              minWidth: "340px",
               maxWidth: "90vw",
             });
             document.body.appendChild(banner);
           }
           const mapsHtml = mapRows
-            .slice(0, 5)
+            .slice(0, 6)
             .map(
               (r) =>
-                `<span style="margin-right:6px;padding:2px 7px;border-radius:3px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04)"><b>${r.name}</b>: <span style="color:#00f0ff">${r.pctA ?? "-"}%</span> / <span style="color:#fafe38">${r.pctB ?? "-"}%</span></span>`
+                `<span style="padding:2px 7px;border-radius:3px;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04)"><b>${r.name}</b>: <span style="color:#00f0ff">${r.pctA ?? "-"}%</span> / <span style="color:#fafe38">${r.pctB ?? "-"}%</span></span>`
             )
             .join("");
           banner.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:14px">
-              <span style="font-weight:700;color:#fafe38;letter-spacing:0.03em">${winProbText || "MATCH INTEL"}</span>
+              <span style="font-weight:800;color:#fafe38;letter-spacing:0.03em">${winProbText}</span>
               <button id="csgp-close-banner" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:13px">✕</button>
             </div>
-            ${mapsHtml ? `<div style="margin-top:6px;font-size:11px;display:flex;flex-wrap:wrap;gap:4px">${mapsHtml}</div>` : ""}
+            <div style="height:4px;background:rgba(255,255,255,0.1);border-radius:999px;overflow:hidden;margin-top:6px;display:flex">
+              <div style="width:${probA}%;background:#00f0ff;transition:width 0.4s"></div>
+              <div style="width:${100 - probA}%;background:#fafe38;transition:width 0.4s"></div>
+            </div>
+            ${mapsHtml ? `<div style="margin-top:7px;font-size:11px;display:flex;flex-wrap:wrap;gap:5px">${mapsHtml}</div>` : ""}
           `;
           const closeBtn = document.getElementById("csgp-close-banner");
           if (closeBtn) closeBtn.onclick = () => banner.remove();
@@ -409,64 +671,139 @@
       }
     }
 
-    if (!cfg.showRoomStats) return;
-    const links = document.querySelectorAll('a[href^="/"]');
-    for (const a of links) {
-      if (enrichedElements.has(a)) continue;
-      const href = a.getAttribute("href") || "";
-      const seg = href.split("?")[0].split("#")[0].replace(/^\/+/, "");
-      if (!seg || seg.includes("/") || RESERVED_PATHS.has(seg.toLowerCase())) continue;
-      if (!a.innerText || a.innerText.trim().length < 2) continue;
-      enrichedElements.add(a);
+    // 2. Inline Player Badges in Match Room
+    if (isMatch && cfg.showRoomStats) {
+      const links = document.querySelectorAll('a[href^="/"]');
+      for (const a of links) {
+        if (enrichedElements.has(a)) continue;
+        const href = a.getAttribute("href") || "";
+        const seg = href.split("?")[0].split("#")[0].replace(/^\/+/, "");
+        if (!seg || seg.includes("/") || RESERVED_PATHS.has(seg.toLowerCase())) continue;
+        if (!a.innerText || a.innerText.trim().length < 2) continue;
+        enrichedElements.add(a);
 
-      const info = await fetchPlayerFull(seg);
-      if (!info || !info.seasonDetail) continue;
-      const st = info.seasonDetail.stats || info.seasonDetail;
-      if (!st || typeof st.kdRatio !== "number") continue;
+        const info = await fetchPlayerFull(seg);
+        if (!info || !info.seasonDetail) continue;
+        const sd = info.seasonDetail;
+        const st = sd.stats || sd;
+        if (!st || typeof st.kdRatio !== "number") continue;
 
-      const kd = st.kdRatio.toFixed(2);
-      const adr = st.adr != null ? Math.round(st.adr) : "-";
-      const hs = st.headshotRate != null ? Math.round(st.headshotRate * 100) + "%" : "-";
-      const { streakText } = computeStreak(info.matches);
+        const rating = sd.rating ?? info.player?.rating?.rating;
+        const wr = sd.winRate != null ? formatWinRatePct(sd.winRate) + "%" : "";
+        const kd = st.kdRatio.toFixed(2);
+        const adr = st.adr != null ? Math.round(st.adr) : "-";
+        const hs = st.headshotRate != null ? Math.round(st.headshotRate * 100) + "%" : "-";
+        const { streakText } = computeStreak(info.matches);
 
-      const maps = (info.seasonDetail.maps || [])
-        .filter((m) => (m.wins || 0) + (m.losses || 0) >= 3)
-        .sort((x, y) => formatWinRatePct(y.winRate) - formatWinRatePct(x.winRate));
-      const bestMap = maps[0]
-        ? `${maps[0].map?.name || maps[0].map?.slug} ${formatWinRatePct(maps[0].winRate)}%`
-        : "";
+        const maps = (sd.maps || [])
+          .filter((m) => (m.wins || 0) + (m.losses || 0) >= 3)
+          .sort((x, y) => formatWinRatePct(y.winRate) - formatWinRatePct(x.winRate));
+        const bestMap = maps[0]
+          ? `${maps[0].map?.name || maps[0].map?.slug} ${formatWinRatePct(maps[0].winRate)}%`
+          : "";
 
-      const badge = document.createElement("span");
-      Object.assign(badge.style, {
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "5px",
-        marginLeft: "6px",
-        padding: "1px 6px",
-        borderRadius: "3px",
-        background: "rgba(0, 240, 255, 0.1)",
-        border: "1px solid rgba(0, 240, 255, 0.3)",
-        color: "#00f0ff",
-        fontSize: "11px",
-        fontWeight: "600",
-        verticalAlign: "middle",
-      });
-      badge.textContent = [
-        `K/D ${kd}`,
-        `ADR ${adr}`,
-        `HS ${hs}`,
-        streakText,
-        bestMap ? `★ ${bestMap}` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      a.appendChild(badge);
+        const badge = document.createElement("span");
+        Object.assign(badge.style, {
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "5px",
+          marginLeft: "6px",
+          padding: "1px 6px",
+          borderRadius: "3px",
+          background: "rgba(0, 240, 255, 0.1)",
+          border: "1px solid rgba(0, 240, 255, 0.3)",
+          color: "#00f0ff",
+          fontSize: "11px",
+          fontWeight: "600",
+          verticalAlign: "middle",
+        });
+        badge.textContent = [
+          rating ? `${rating} ELO` : "",
+          wr ? `WR ${wr}` : "",
+          `K/D ${kd}`,
+          `ADR ${adr}`,
+          `HS ${hs}`,
+          streakText,
+          bestMap ? `★ ${bestMap}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        a.appendChild(badge);
+      }
+    }
+
+    // 3. Player Profile Scouting Pill (on /<username>)
+    const cleanSeg = path.replace(/^\/+|\/+$/g, "");
+    if (
+      cleanSeg &&
+      !cleanSeg.includes("/") &&
+      !RESERVED_PATHS.has(cleanSeg.toLowerCase()) &&
+      cleanSeg !== lastProfileSlug
+    ) {
+      lastProfileSlug = cleanSeg;
+      const info = await fetchPlayerFull(cleanSeg);
+      if (info && info.player && info.seasonDetail) {
+        const sd = info.seasonDetail;
+        const st = sd.stats || {};
+        const mapsHtml = (sd.maps || [])
+          .filter((m) => (m.wins || 0) + (m.losses || 0) > 0)
+          .sort((a, b) => formatWinRatePct(b.winRate) - formatWinRatePct(a.winRate))
+          .slice(0, 5)
+          .map((m) => {
+            const pct = formatWinRatePct(m.winRate);
+            const c = mapColor(pct);
+            return `<span style="padding:2px 6px;border-radius:3px;font-size:11px;font-weight:700;background:${c.bg};color:${c.fg};border:1px solid ${c.bd}">${m.map?.name || m.map?.slug} ${pct}%</span>`;
+          })
+          .join("");
+        const { form, streakText } = computeStreak(info.matches);
+        let scout = document.getElementById("csgp-profile-scout");
+        if (!scout) {
+          scout = document.createElement("div");
+          scout.id = "csgp-profile-scout";
+          Object.assign(scout.style, {
+            position: "fixed",
+            top: "14px",
+            right: "14px",
+            zIndex: "2147483640",
+            background: "rgba(11, 12, 17, 0.94)",
+            border: "1px solid rgba(250, 254, 56, 0.35)",
+            borderRadius: "4px",
+            padding: "9px 12px",
+            color: "#f3f4f6",
+            fontFamily: "Inter, system-ui, sans-serif",
+            fontSize: "12px",
+            backdropFilter: "blur(12px)",
+            boxShadow: "0 10px 28px rgba(0,0,0,0.65)",
+            maxWidth: "360px",
+          });
+          document.body.appendChild(scout);
+        }
+        scout.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <span style="font-weight:800;color:#fafe38">${info.player.username || cleanSeg} · ${sd.rating ?? "-"} ELO</span>
+            <button id="csgp-close-scout" style="background:none;border:none;color:#9ca3af;cursor:pointer">✕</button>
+          </div>
+          <div style="font-size:11px;color:#d1d5db;margin-top:4px">
+            WR: <b>${sd.winRate != null ? formatWinRatePct(sd.winRate) + "%" : "-"}</b> ·
+            K/D: <b>${typeof st.kdRatio === "number" ? st.kdRatio.toFixed(2) : "-"}</b> ·
+            ADR: <b>${st.adr != null ? Math.round(st.adr) : "-"}</b> ·
+            Form: <b style="color:#00f0ff">${form || "-"}</b> ${streakText}
+          </div>
+          ${mapsHtml ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px">${mapsHtml}</div>` : ""}
+        `;
+        const cBtn = document.getElementById("csgp-close-scout");
+        if (cBtn) cBtn.onclick = () => scout.remove();
+      }
+    } else if (!cleanSeg || RESERVED_PATHS.has(cleanSeg.toLowerCase())) {
+      const oldScout = document.getElementById("csgp-profile-scout");
+      if (oldScout) oldScout.remove();
+      lastProfileSlug = "";
     }
   }
 
   async function updateMyHud() {
     let hud = document.getElementById("csgp-my-hud");
-    if (!isSite || !cfg.showMyHud || !cfg.apiKey || !cfg.myPlayerId) {
+    if (!isSite || !cfg.showMyHud || !getActiveApiKey() || !cfg.myPlayerId) {
       if (hud) hud.remove();
       return;
     }
@@ -522,14 +859,14 @@
           position: fixed; bottom: 14px; left: 14px; z-index: 2147483647;
           display: inline-flex; align-items: center; gap: 8px;
           padding: 6px 11px; border-radius: 4px;
-          background: rgba(11, 12, 17, 0.9);
-          border: 1px solid rgba(255, 255, 255, 0.12);
+          background: rgba(11, 12, 17, 0.92);
+          border: 1px solid rgba(255, 255, 255, 0.14);
           box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
           backdrop-filter: blur(12px);
           cursor: pointer; user-select: none;
-          transition: border-color 0.15s, transform 0.15s;
+          transition: border-color 0.2s, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        .dock-bar:hover { border-color: rgba(250, 254, 56, 0.55); transform: translateY(-1px); }
+        .dock-bar:hover { border-color: rgba(250, 254, 56, 0.6); transform: translateY(-2px); }
         .brand-tag {
           font-family: 'Barlow Condensed', Inter, sans-serif;
           font-style: italic; font-weight: 800; font-size: 13px;
@@ -542,36 +879,39 @@
           max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .dot { width: 7px; height: 7px; border-radius: 50%; background: #6b7280; flex-shrink: 0; }
-        .dot.on { background: #00f0ff; box-shadow: 0 0 8px rgba(0, 240, 255, 0.8); }
+        .dot.on { background: #00f0ff; box-shadow: 0 0 8px rgba(0, 240, 255, 0.85); }
 
         .drawer {
-          position: fixed; bottom: 52px; left: 14px; z-index: 2147483647;
-          width: 390px; max-height: 80vh; overflow: hidden;
-          display: none; flex-direction: column;
+          position: fixed; bottom: 54px; left: 14px; z-index: 2147483647;
+          width: 400px; max-height: 82vh; overflow: hidden;
+          display: flex; flex-direction: column;
           border-radius: 6px;
-          background: rgba(11, 12, 17, 0.96);
+          background: rgba(11, 12, 17, 0.97);
           border: 1px solid rgba(255, 255, 255, 0.14);
-          box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78);
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
           backdrop-filter: blur(16px);
           color: #f3f4f6;
+          opacity: 0; pointer-events: none;
+          transform: translateY(12px) scale(0.97);
+          transform-origin: bottom left;
+          transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
-        .drawer.open { display: flex; }
+        .drawer.open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
 
         .drawer-head {
-          display: flex; align-items: center; justify-content: space-between;
+          display: flex; align-items: center; justify-content: space-between; gap: 8px;
           padding: 11px 14px;
           border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-          background: linear-gradient(90deg, rgba(250, 254, 56, 0.07), rgba(0, 240, 255, 0.04));
+          background: linear-gradient(90deg, rgba(250, 254, 56, 0.08), rgba(0, 240, 255, 0.05));
         }
         .drawer-title {
           font-family: 'Barlow Condensed', Inter, sans-serif;
           font-style: italic; font-weight: 800; font-size: 15px;
           letter-spacing: 0.04em; color: #fafe38; text-transform: uppercase;
         }
-        .kbd {
-          font-size: 10px; color: #9ca3af; padding: 2px 6px;
-          border: 1px solid rgba(255,255,255,0.12); border-radius: 3px;
-          background: rgba(255,255,255,0.04);
+        .lang-select {
+          background: #06070a; color: #00f0ff; border: 1px solid rgba(0, 240, 255, 0.3);
+          border-radius: 3px; font-size: 11px; font-weight: 600; padding: 2px 6px; outline: none; cursor: pointer;
         }
 
         .tabs {
@@ -580,55 +920,61 @@
           background: rgba(255, 255, 255, 0.02);
         }
         .tab {
-          padding: 8px 4px; text-align: center; font-size: 11px; font-weight: 700;
+          padding: 9px 4px; text-align: center; font-size: 11px; font-weight: 700;
           color: #9ca3af; cursor: pointer; border: none; background: transparent;
-          border-bottom: 2px solid transparent; transition: color 0.15s, border-color 0.15s;
+          border-bottom: 2px solid transparent; transition: color 0.18s, border-color 0.18s, background 0.18s;
           text-transform: uppercase; letter-spacing: 0.03em;
         }
         .tab:hover { color: #e5e7eb; }
-        .tab.active { color: #00f0ff; border-bottom-color: #00f0ff; background: rgba(0, 240, 255, 0.05); }
+        .tab.active { color: #00f0ff; border-bottom-color: #00f0ff; background: rgba(0, 240, 255, 0.06); }
 
         .body { padding: 12px 14px; overflow-y: auto; max-height: 60vh; }
-        .pane { display: none; }
+        .pane { display: none; animation: fadeSlide 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
         .pane.active { display: block; }
+        @keyframes fadeSlide {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
 
-        /* Custom Tactical Toggle Switch */
         .toggle-row {
-          display: flex; align-items: center; justify-content: space-between;
+          display: flex; align-items: center; justify-content: space-between; gap: 10px;
           padding: 8px 10px; margin-bottom: 6px; border-radius: 4px;
           background: rgba(255, 255, 255, 0.03);
           border: 1px solid rgba(255, 255, 255, 0.06);
-          cursor: pointer; transition: border-color 0.15s;
+          cursor: pointer; transition: border-color 0.15s, background 0.15s;
         }
-        .toggle-row:hover { border-color: rgba(255, 255, 255, 0.16); }
+        .toggle-row:hover { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.05); }
         .toggle-label { font-size: 12px; font-weight: 600; color: #e5e7eb; }
         .toggle-sub { font-size: 10.5px; color: #9ca3af; margin-top: 1px; }
         .switch {
           position: relative; width: 34px; height: 18px; flex-shrink: 0;
           background: rgba(255, 255, 255, 0.14); border-radius: 999px;
-          transition: background 0.18s;
+          transition: background 0.2s;
         }
         .switch::after {
           content: ""; position: absolute; top: 2px; left: 2px;
           width: 14px; height: 14px; border-radius: 50%;
-          background: #9ca3af; transition: transform 0.18s, background 0.18s;
+          background: #9ca3af; transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s;
         }
         input.hidden-chk { display: none; }
-        input.hidden-chk:checked + .switch { background: rgba(0, 240, 255, 0.35); border: 1px solid #00f0ff; }
+        input.hidden-chk:checked + .switch { background: rgba(0, 240, 255, 0.32); border: 1px solid #00f0ff; }
         input.hidden-chk:checked + .switch::after { transform: translateX(16px); background: #00f0ff; }
 
         .input {
           width: 100%; padding: 8px 10px; border-radius: 4px;
           border: 1px solid rgba(255, 255, 255, 0.14);
           background: #06070a; color: #fff; font-size: 12px; outline: none;
+          transition: border-color 0.15s;
         }
         .input:focus { border-color: #00f0ff; }
         .btn {
           padding: 7px 12px; border-radius: 4px; border: none;
           font-size: 12px; font-weight: 700; cursor: pointer;
           background: #fafe38; color: #0b0c11; white-space: nowrap;
+          transition: filter 0.15s, transform 0.1s;
         }
         .btn:hover { filter: brightness(1.08); }
+        .btn:active { transform: scale(0.98); }
         .btn-sec { background: rgba(255,255,255,0.08); color: #e5e7eb; border: 1px solid rgba(255,255,255,0.12); }
         .btn-sec:hover { background: rgba(255,255,255,0.15); }
         .flex { display: flex; gap: 6px; margin-top: 8px; }
@@ -655,7 +1001,7 @@
         a.dev-link { color: #00f0ff; text-decoration: none; font-size: 11px; font-weight: 600; }
       </style>
 
-      <div class="dock-bar" id="dock-bar" title="CSGOPREMIER Pro Command Center (Ctrl+Shift+E / Ctrl+Shift+P)">
+      <div class="dock-bar" id="dock-bar" title="Ctrl+Shift+E / Ctrl+Shift+P">
         <span class="brand-tag">⚡ CSGP PRO</span>
         <span class="sep"></span>
         <span class="status-chip"><span class="dot" id="proxy-dot"></span><span id="proxy-label">Direct</span></span>
@@ -663,63 +1009,47 @@
 
       <div class="drawer" id="drawer">
         <div class="drawer-head">
-          <span class="drawer-title">⚡ CSGOPREMIER Command Center</span>
-          <span class="kbd">Ctrl+Shift+E</span>
+          <span class="drawer-title" id="drawer-title">⚡ CSGOPREMIER Command Center</span>
+          <select class="lang-select" id="lang-select">
+            <option value="en">EN</option>
+            <option value="fa">FA (فارسی)</option>
+            <option value="ru">RU</option>
+            <option value="tr">TR</option>
+            <option value="es">ES</option>
+            <option value="pt">PT</option>
+            <option value="de">DE</option>
+          </select>
         </div>
 
         <div class="tabs">
-          <button class="tab active" data-tab="auto">Tools</button>
-          <button class="tab" data-tab="intel">Intel</button>
-          <button class="tab" data-tab="proxy">Proxy</button>
-          <button class="tab" data-tab="api">API</button>
+          <button class="tab active" data-tab="auto" id="tab-auto">Tools</button>
+          <button class="tab" data-tab="intel" id="tab-intel">Intel</button>
+          <button class="tab" data-tab="proxy" id="tab-proxy">Proxy</button>
+          <button class="tab" data-tab="api" id="tab-api">API</button>
         </div>
 
         <div class="body">
-          <!-- TAB 1: AUTOMATION -->
           <div class="pane active" id="pane-auto">
-            <label class="toggle-row">
-              <div><div class="toggle-label">Auto-Accept Match</div><div class="toggle-sub">اکسپت خودکار هنگام پیدا شدن مچ</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-auto-accept" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Auto-Accept Party</div><div class="toggle-sub">قبول خودکار دعوت پارتی</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-auto-party" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Auto-Copy IP + Join Button</div><div class="toggle-sub">کپی خودکار IP و دکمه ورود به سرور</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-auto-ip" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Match Room Player Stats</div><div class="toggle-sub">نمایش K/D · ADR · HS% کنار اسم بازیکنان</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-room-stats" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Team ELO &amp; Map Veto Intel</div><div class="toggle-sub">میانگین ریتینگ دو تیم و مقایسه WinRate مپ‌ها</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-map-veto" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Personal ELO Mini-HUD</div><div class="toggle-sub">نمایش ریتینگ و فرم شخصی شما در گوشه صفحه</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-my-hud" /><span class="switch"></span>
-            </label>
-            <label class="toggle-row">
-              <div><div class="toggle-label">Focus Mode</div><div class="toggle-sub">حذف برف و بنرهای مزاحم صفحه</div></div>
-              <input type="checkbox" class="hidden-chk" id="chk-focus" /><span class="switch"></span>
-            </label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-accept"></div><div class="toggle-sub" id="sub-accept"></div></div><input type="checkbox" class="hidden-chk" id="chk-auto-accept" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-party"></div><div class="toggle-sub" id="sub-party"></div></div><input type="checkbox" class="hidden-chk" id="chk-auto-party" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-ip"></div><div class="toggle-sub" id="sub-ip"></div></div><input type="checkbox" class="hidden-chk" id="chk-auto-ip" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-room"></div><div class="toggle-sub" id="sub-room"></div></div><input type="checkbox" class="hidden-chk" id="chk-room-stats" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-veto"></div><div class="toggle-sub" id="sub-veto"></div></div><input type="checkbox" class="hidden-chk" id="chk-map-veto" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-hud"></div><div class="toggle-sub" id="sub-hud"></div></div><input type="checkbox" class="hidden-chk" id="chk-my-hud" /><span class="switch"></span></label>
+            <label class="toggle-row"><div><div class="toggle-label" id="lbl-focus"></div><div class="toggle-sub" id="sub-focus"></div></div><input type="checkbox" class="hidden-chk" id="chk-focus" /><span class="switch"></span></label>
           </div>
 
-          <!-- TAB 2: PLAYER INTEL -->
           <div class="pane" id="pane-intel">
-            <div style="font-size:11.5px;color:#9ca3af;margin-bottom:6px">جستجوی آمار، مپ‌های برتر و ۵ بازی اخیر بازیکن:</div>
+            <div id="intel-hint" style="font-size:11.5px;color:#9ca3af;margin-bottom:6px"></div>
             <div class="flex" style="margin-top:0">
-              <input class="input" id="lookup-input" placeholder="Player ID or SteamID64" />
-              <button class="btn" id="btn-lookup">Search</button>
+              <input class="input" id="lookup-input" />
+              <button class="btn" id="btn-lookup"></button>
             </div>
             <div id="lookup-result"></div>
           </div>
 
-          <!-- TAB 3: PROXY -->
           <div class="pane" id="pane-proxy">
-            <div style="font-size:11.5px;color:#9ca3af;margin-bottom:6px">تنظیم پروکسی SOCKS5 / HTTP اختصاصی برای برنامه:</div>
+            <div id="proxy-hint" style="font-size:11.5px;color:#9ca3af;margin-bottom:6px"></div>
             <input class="input" id="proxy-input" placeholder="socks5://127.0.0.1:10808" />
             <div class="presets">
               <button class="chip" data-val="socks5://127.0.0.1:10808">v2rayN :10808</button>
@@ -728,26 +1058,25 @@
               <button class="chip" data-val="http://127.0.0.1:7890">HTTP :7890</button>
             </div>
             <div class="flex">
-              <button class="btn btn-sec" style="flex:1" id="btn-direct">Direct (بدون پروکسی)</button>
-              <button class="btn" style="flex:1" id="btn-save-proxy">Save &amp; Restart</button>
+              <button class="btn btn-sec" style="flex:1" id="btn-direct"></button>
+              <button class="btn" style="flex:1" id="btn-save-proxy"></button>
             </div>
             <div class="err" id="proxy-err"></div>
           </div>
 
-          <!-- TAB 4: API & SETUP -->
           <div class="pane" id="pane-api">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <span style="font-size:12px;font-weight:600">CSGOPREMIER Public API</span>
-              <a class="dev-link" href="/developers">Get API Key ↗</a>
+              <span id="api-hint" style="font-size:11.5px;color:#9ca3af"></span>
+              <a class="dev-link" href="/developers">Developers ↗</a>
             </div>
-            <input class="input" id="api-key" type="password" placeholder="Paste Public API Key" style="margin-bottom:8px" />
-            <input class="input" id="my-id" placeholder="Your Player ID or SteamID64 (for Mini-HUD)" />
+            <input class="input" id="api-key" type="password" style="margin-bottom:8px" />
+            <input class="input" id="my-id" />
             <div class="flex">
-              <button class="btn" style="width:100%" id="btn-save-key">Save API Settings</button>
+              <button class="btn" style="width:100%" id="btn-save-key"></button>
             </div>
-            <div class="stats-box" style="font-size:11px;color:#9ca3af">
-              <b style="color:#e5e7eb">Anti-Cheat:</b> <span style="color:#4ade80">CSPVerifier Auto-Launch Active</span><br/>
-              <b style="color:#e5e7eb">Match Alert:</b> <span style="color:#00f0ff">Auto Foreground Pop-Up Active</span>
+            <div class="stats-box" style="font-size:11px;color:#9ca3af;direction:ltr">
+              <b style="color:#e5e7eb">Anti-Cheat:</b> <span style="color:#4ade80">CSPVerifier Auto-Launch</span><br/>
+              <b style="color:#e5e7eb">Match Alert:</b> <span style="color:#00f0ff">Auto Foreground Pop-Up</span>
             </div>
           </div>
         </div>
@@ -758,6 +1087,7 @@
 
     const dockBar = shadow.getElementById("dock-bar");
     const drawer = shadow.getElementById("drawer");
+    const langSelect = shadow.getElementById("lang-select");
     const proxyDot = shadow.getElementById("proxy-dot");
     const proxyLabel = shadow.getElementById("proxy-label");
     const tabs = shadow.querySelectorAll(".tab");
@@ -768,11 +1098,51 @@
       api: shadow.getElementById("pane-api"),
     };
 
+    function applyLang() {
+      const t = I18N[cfg.lang] || I18N.en;
+      drawer.style.direction = t.dir;
+      shadow.getElementById("drawer-title").textContent = "⚡ " + t.dockTitle;
+      shadow.getElementById("tab-auto").textContent = t.tabs.auto;
+      shadow.getElementById("tab-intel").textContent = t.tabs.intel;
+      shadow.getElementById("tab-proxy").textContent = t.tabs.proxy;
+      shadow.getElementById("tab-api").textContent = t.tabs.api;
+
+      const setRow = (lId, sId, pair) => {
+        shadow.getElementById(lId).textContent = pair[0];
+        shadow.getElementById(sId).textContent = pair[1];
+      };
+      setRow("lbl-accept", "sub-accept", t.autoAccept);
+      setRow("lbl-party", "sub-party", t.autoParty);
+      setRow("lbl-ip", "sub-ip", t.autoIp);
+      setRow("lbl-room", "sub-room", t.roomStats);
+      setRow("lbl-veto", "sub-veto", t.mapVeto);
+      setRow("lbl-hud", "sub-hud", t.myHud);
+      setRow("lbl-focus", "sub-focus", t.focus);
+
+      shadow.getElementById("intel-hint").textContent = t.intelHint;
+      shadow.getElementById("lookup-input").placeholder = t.searchPlaceholder;
+      shadow.getElementById("btn-lookup").textContent = t.searchBtn;
+      shadow.getElementById("proxy-hint").textContent = t.proxyHint;
+      shadow.getElementById("btn-direct").textContent = t.directBtn;
+      shadow.getElementById("btn-save-proxy").textContent = t.saveRestartBtn;
+      shadow.getElementById("api-hint").textContent = t.apiHint;
+      shadow.getElementById("api-key").placeholder = t.apiPlaceholder;
+      shadow.getElementById("my-id").placeholder = t.myIdPlaceholder;
+      shadow.getElementById("btn-save-key").textContent = t.saveApiBtn;
+    }
+
+    langSelect.value = cfg.lang || "en";
+    langSelect.addEventListener("change", () => {
+      cfg.lang = langSelect.value;
+      saveCfg(cfg);
+      applyLang();
+    });
+    applyLang();
+
     function switchTab(name) {
       tabs.forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
       Object.entries(panes).forEach(([k, p]) => p.classList.toggle("active", k === name));
     }
-
     tabs.forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
 
     function toggleDrawer(tabName) {
@@ -797,7 +1167,6 @@
       }
     });
 
-    // Bind toggles
     const bindChk = (id, key, cb) => {
       const el = shadow.getElementById(id);
       el.checked = !!cfg[key];
@@ -815,7 +1184,6 @@
     bindChk("chk-my-hud", "showMyHud", updateMyHud);
     bindChk("chk-focus", "focusMode", applyFocusMode);
 
-    // Proxy pane
     const proxyInput = shadow.getElementById("proxy-input");
     const proxyErr = shadow.getElementById("proxy-err");
     invoke("get_proxy_config")
@@ -826,7 +1194,7 @@
           proxyInput.value = url;
         } else {
           proxyDot.classList.remove("on");
-          proxyLabel.textContent = "Direct";
+          proxyLabel.textContent = (I18N[cfg.lang] || I18N.en).direct;
           proxyInput.value = "";
         }
       })
@@ -851,7 +1219,6 @@
       applyProxy(normalizeProxyInput(proxyInput.value))
     );
 
-    // API pane
     const apiKeyInput = shadow.getElementById("api-key");
     const myIdInput = shadow.getElementById("my-id");
     apiKeyInput.value = cfg.apiKey || "";
@@ -860,28 +1227,28 @@
       cfg.apiKey = apiKeyInput.value.trim();
       cfg.myPlayerId = myIdInput.value.trim();
       saveCfg(cfg);
-      playerCache.clear();
-      matchCache.clear();
+      memCache.clear();
       lastMatchBannerId = "";
-      showToast("API SETTINGS SAVED");
+      lastProfileSlug = "";
+      showToast("SETTINGS SAVED");
       updateMyHud();
-      enrichMatchRoom();
+      enrichMatchRoomAndProfiles();
     });
 
-    // Player Intel pane
     const lookupInput = shadow.getElementById("lookup-input");
     const lookupResult = shadow.getElementById("lookup-result");
     async function doLookup() {
+      const t = I18N[cfg.lang] || I18N.en;
       const q = lookupInput.value.trim();
       if (!q) return;
-      if (!cfg.apiKey) {
-        lookupResult.innerHTML = `<div class="stats-box" style="color:#f87171">ابتدا در تب API کلید خود را از /developers وارد کنید.</div>`;
+      if (!getActiveApiKey()) {
+        lookupResult.innerHTML = `<div class="stats-box" style="color:#f87171">${t.needKey}</div>`;
         return;
       }
       lookupResult.innerHTML = `<div class="stats-box">Loading...</div>`;
       const info = await fetchPlayerFull(q);
       if (!info || !info.player) {
-        lookupResult.innerHTML = `<div class="stats-box" style="color:#f87171">بازیکن پیدا نشد یا API Key نامعتبر است.</div>`;
+        lookupResult.innerHTML = `<div class="stats-box" style="color:#f87171">${t.notFound}</div>`;
         return;
       }
       const p = info.player;
@@ -912,17 +1279,17 @@
         .map((m) => {
           const rc = m.ratingChange != null ? (m.ratingChange >= 0 ? `+${m.ratingChange}` : `${m.ratingChange}`) : "";
           const col = m.result === "win" ? "#4ade80" : "#f87171";
-          return `<div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span>${m.map?.name || m.map?.slug || "-"}</span><span style="color:${col};font-weight:700">${(m.result || "").toUpperCase()} ${rc}</span></div>`;
+          return `<div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px;direction:ltr"><span>${m.map?.name || m.map?.slug || "-"}</span><span style="color:${col};font-weight:700">${(m.result || "").toUpperCase()} ${rc}</span></div>`;
         })
         .join("");
 
       lookupResult.innerHTML = `
         <div class="stats-box">
-          <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="display:flex;justify-content:space-between;align-items:center;direction:ltr">
             <span style="font-weight:800;font-size:13px;color:#fff">${p.username || p.name || q}</span>
             <span style="font-size:11px;color:#00f0ff;font-weight:700">${form} ${streakText}</span>
           </div>
-          <div class="grid">
+          <div class="grid" style="direction:ltr">
             <div class="card"><div class="card-val">${rating}</div><div class="card-lbl">Rating</div></div>
             <div class="card"><div class="card-val">${wr}</div><div class="card-lbl">WinRate</div></div>
             <div class="card"><div class="card-val">${kd}</div><div class="card-lbl">K/D</div></div>
@@ -930,7 +1297,7 @@
             <div class="card"><div class="card-val">${hs}</div><div class="card-lbl">HS%</div></div>
             <div class="card"><div class="card-val">${games}</div><div class="card-lbl">Matches</div></div>
           </div>
-          ${mapsHtml ? `<div class="maps-wrap">${mapsHtml}</div>` : ""}
+          ${mapsHtml ? `<div class="maps-wrap" style="direction:ltr">${mapsHtml}</div>` : ""}
           ${recentHtml ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)">${recentHtml}</div>` : ""}
         </div>
       `;
@@ -941,9 +1308,36 @@
     });
   }
 
+  // Event-driven DOM & SPA navigation hooks (low CPU overhead)
+  let enrichTimer = null;
+  function scheduleEnrich() {
+    if (enrichTimer) return;
+    enrichTimer = setTimeout(() => {
+      enrichTimer = null;
+      enrichMatchRoomAndProfiles();
+    }, 350);
+  }
+
+  if (isSite) {
+    const origPush = history.pushState;
+    history.pushState = function () {
+      const r = origPush.apply(this, arguments);
+      scheduleEnrich();
+      return r;
+    };
+    window.addEventListener("popstate", scheduleEnrich);
+    const startObs = () => {
+      if (!document.body) return setTimeout(startObs, 200);
+      new MutationObserver(scheduleEnrich).observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    };
+    startObs();
+  }
+
   applyFocusMode();
   mountDock();
   updateMyHud();
   setInterval(checkAutomations, 800);
-  setInterval(enrichMatchRoom, 2500);
 })();
