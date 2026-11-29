@@ -4,7 +4,7 @@
   "description": "Lightweight Tauri/Pake desktop client for CSGOPREMIER with automatic CSPVerifier launch, match-found foreground alert, built-in SOCKS5/HTTP proxy switcher, and Pro Enhancer.",
   "scripts": {
     "postinstall": "node scripts/apply-patches.js",
-    "build": "node scripts/apply-patches.js && npx pake \"https://csgopremier.com/\" --name \"CSGOPREMIER\" --title \"CSGOPREMIER\" --icon \"icon.ico\" --inject \"match-alert.js,proxy-ui.js,enhancer.js\" --width 1280 --height 800 --dark-mode --keep-binary --safe-domain \"csgopremier.com,steamcommunity.com,store.steampowered.com\" --windows-toolchain gnu"
+    "build": "node scripts/apply-patches.js && npx pake \"https://csgopremier.com/\" --name \"CSGOPREMIER\" --title \"CSGOPREMIER\" --icon \"icon.ico\" --inject \"match-alert.js,pro-dock.js\" --width 1280 --height 800 --dark-mode --keep-binary --safe-domain \"csgopremier.com,steamcommunity.com,store.steampowered.com\" --windows-toolchain gnu"
   },
   "dependencies": {
     "pake-cli": "^3.21.0"
